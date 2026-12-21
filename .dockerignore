@@ -1,0 +1,13 @@
+node_modules
+.git
+.env
+.env.*
+!.env.example
+*.sqlite*
+uploads/*
+!uploads/.gitkeep
+logs/*
+!logs/.gitkeep
+coverage
+*.zip
+*.log
