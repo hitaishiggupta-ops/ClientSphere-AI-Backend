@@ -131,7 +131,7 @@ async function runSeed() {
       name: 'Priya Nair',
       email: 'priya@clientsphere.in',
       passwordHash,
-      role: 'account_manager',
+      role: 'manager',
       timezone: 'Asia/Kolkata',
       phone: '+91-98200-00002',
     });
@@ -145,12 +145,21 @@ async function runSeed() {
       phone: '+1-212-555-0199',
     });
 
+    const arjunUser = await db.User.create({
+      name: 'Arjun Mehta',
+      email: 'arjun@clientsphere.in',
+      passwordHash,
+      role: 'manager',
+      timezone: 'Asia/Kolkata',
+      phone: '+91-98200-00003',
+    });
+
     // 2. 27 Clients across 9 Country Groups
     const createdClients = [];
     for (const group of COUNTRY_GROUPS) {
       for (let i = 0; i < group.clients.length; i += 1) {
         const c = group.clients[i];
-        const ownerId = i % 2 === 0 ? priyaUser.id : adminUser.id;
+        const ownerId = i === 1 ? arjunUser.id : priyaUser.id;
         const slug = c.companyName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
         const client = await db.Client.create({
           companyName: c.companyName,
@@ -397,8 +406,8 @@ async function runSeed() {
       details: { clients: createdClients.length, countries: COUNTRY_GROUPS.length, users: 3 },
     });
 
-    logger.info(`Seeded ${createdClients.length} clients across ${COUNTRY_GROUPS.length} countries and 3 demo users.`);
-    console.log(`Seed complete: ${createdClients.length} clients across ${COUNTRY_GROUPS.length} countries, 3 demo users.`);
+    logger.info(`Seeded ${createdClients.length} clients across ${COUNTRY_GROUPS.length} countries and 4 demo users.`);
+    console.log(`Seed complete: ${createdClients.length} clients across ${COUNTRY_GROUPS.length} countries, 4 demo users.`);
   } catch (err) {
     logger.error('Seed failed', { error: err.message, stack: err.stack });
     console.error('Seed failed:', err);

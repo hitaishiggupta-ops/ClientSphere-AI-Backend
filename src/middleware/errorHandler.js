@@ -30,6 +30,10 @@ function errorHandler(err, req, res, _next) {
     statusCode = 400;
     code = 'FOREIGN_KEY_ERROR';
     message = 'Referenced entity does not exist or is in use';
+  } else if (err.type === 'entity.parse.failed') {
+    statusCode = 400;
+    code = 'INVALID_JSON';
+    message = 'Request body is not valid JSON';
   } else if (err.name === 'MulterError') {
     statusCode = 400;
     code = 'UPLOAD_ERROR';

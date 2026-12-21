@@ -24,7 +24,7 @@ describe('ClientSphere AI Backend API (Integration Tests)', () => {
     const passwordHash = await bcrypt.hash('Password@123', 4);
 
     const admin = await db.User.create({ name: 'Admin', email: 'admin@clientsphere.in', passwordHash, role: 'admin', timezone: 'Asia/Kolkata' });
-    const priya = await db.User.create({ name: 'Priya', email: 'priya@clientsphere.in', passwordHash, role: 'account_manager', timezone: 'Asia/Kolkata' });
+    const priya = await db.User.create({ name: 'Priya', email: 'priya@clientsphere.in', passwordHash, role: 'manager', timezone: 'Asia/Kolkata' });
     const clientUser = await db.User.create({ name: 'Hudson User', email: 'client@hudson.com', passwordHash, role: 'client', timezone: 'America/New_York' });
 
     const hudson = await db.Client.create({
@@ -104,7 +104,14 @@ describe('ClientSphere AI Backend API (Integration Tests)', () => {
 
   describe('Auth: Login, Refresh & Logout token_version Revocation', () => {
     test('registers, logs in, refreshes token, and revokes old tokens on logout', async () => {
-      const reg = await request(app).post('/api/v1/auth/register').send({
+      const noAuth = await request(app).post('/api/v1/auth/register').send({
+        name: 'Nobody',
+        email: 'nobody@clientsphere.in',
+        password: 'Password@123',
+      });
+      expect(noAuth.status).toBe(401);
+
+      const reg = await request(app).post('/api/v1/auth/register').set('Authorization', `Bearer ${adminToken}`).send({
         name: 'Test Manager',
         email: 'test.mgr@clientsphere.in',
         password: 'Password@123',
@@ -322,6 +329,99 @@ describe('ClientSphere AI Backend API (Integration Tests)', () => {
 
       expect(connected.room).toMatch(/^user:/);
       await new Promise((r) => server.close(r));
+    });
+  });
+
+  describe('Added features and fixes', () => {
+    test('rejects invalid JSON with 400 and rejects invoice overpayment', async () => {
+      const bad = await request(app).post('/api/v1/auth/login').set('Content-Type', 'application/json').send('{bad');
+      expect(bad.status).toBe(400);
+      expect(bad.body.code).toBe('INVALID_JSON');
+
+      const inv = await request(app)
+        .post('/api/v1/invoices')
+        .set('Authorization', `Bearer ${priyaToken}`)
+        .send({ clientId: priyaClientId, invoiceNumber: 'INV-OVER-1', amount: 100, currency: 'USD', dueDate: new Date(Date.now() + 86400000).toISOString() });
+      expect(inv.status).toBe(201);
+      const over = await request(app)
+        .post(`/api/v1/invoices/${inv.body.data.id}/pay`)
+        .set('Authorization', `Bearer ${priyaToken}`)
+        .send({ amount: 500 });
+      expect(over.status).toBe(400);
+    });
+
+    test('forgot and reset password revokes old sessions and sets a new password', async () => {
+      const unknown = await request(app).post('/api/v1/auth/forgot-password').send({ email: 'ghost@nowhere.com' });
+      expect(unknown.status).toBe(200);
+      expect(unknown.body.data).toBeNull();
+
+      const forgot = await request(app).post('/api/v1/auth/forgot-password').send({ email: 'client@hudson.com' });
+      expect(forgot.status).toBe(200);
+      const resetToken = forgot.body.data.resetToken;
+      expect(resetToken).toBeTruthy();
+
+      const bad = await request(app).post('/api/v1/auth/reset-password').send({ token: 'x'.repeat(40), newPassword: 'NewPass@123' });
+      expect(bad.status).toBe(400);
+
+      const ok = await request(app).post('/api/v1/auth/reset-password').send({ token: resetToken, newPassword: 'NewPass@123' });
+      expect(ok.status).toBe(200);
+
+      const reuse = await request(app).post('/api/v1/auth/reset-password').send({ token: resetToken, newPassword: 'Another@123' });
+      expect(reuse.status).toBe(400);
+
+      const oldSession = await request(app).get('/api/v1/auth/me').set('Authorization', `Bearer ${clientToken}`);
+      expect(oldSession.status).toBe(401);
+
+      const login = await request(app).post('/api/v1/auth/login').send({ email: 'client@hudson.com', password: 'NewPass@123' });
+      expect(login.status).toBe(200);
+    });
+
+    test('world clock lists only the manager\'s own clients', async () => {
+      const res = await request(app).get('/api/v1/scheduler/world-clock').set('Authorization', `Bearer ${priyaToken}`);
+      expect(res.status).toBe(200);
+      const names = res.body.data.clients.map((c) => c.companyName);
+      expect(names).toContain('Hudson Technologies Inc.');
+      expect(names).not.toContain('Admin Owned Corp');
+      expect(res.body.data.clients[0]).toHaveProperty('inWorkingHours');
+    });
+
+    test('nested client contacts, snooze alert, reports, and admin user deactivation', async () => {
+      const created = await request(app)
+        .post(`/api/v1/clients/${priyaClientId}/contacts`)
+        .set('Authorization', `Bearer ${priyaToken}`)
+        .send({ name: 'Nested Contact', email: 'nested@hudson.com' });
+      expect(created.status).toBe(201);
+      const listed = await request(app).get(`/api/v1/clients/${priyaClientId}/contacts`).set('Authorization', `Bearer ${priyaToken}`);
+      expect(listed.body.data.some((c) => c.name === 'Nested Contact')).toBe(true);
+      const foreign = await request(app).get(`/api/v1/clients/${adminClientId}/contacts`).set('Authorization', `Bearer ${priyaToken}`);
+      expect(foreign.body.data).toHaveLength(0);
+      const foreignCreate = await request(app)
+        .post(`/api/v1/clients/${adminClientId}/contacts`)
+        .set('Authorization', `Bearer ${priyaToken}`)
+        .send({ name: 'Hack', email: 'hack@x.com' });
+      expect(foreignCreate.status).toBe(403);
+
+      const alert = await db.Alert.create({ clientId: priyaClientId, ruleKey: 'test_rule', type: 'churn_risk', severity: 'medium', title: 'T', message: 'M' });
+      const snz = await request(app).post(`/api/v1/alerts/${alert.id}/snooze`).set('Authorization', `Bearer ${priyaToken}`).send({ hours: 2 });
+      expect(snz.status).toBe(200);
+      expect(snz.body.data.status).toBe('snoozed');
+      const freshClient = await request(app).post('/api/v1/auth/login').send({ email: 'client@hudson.com', password: 'NewPass@123' });
+      const snzForeign = await request(app).post(`/api/v1/alerts/${alert.id}/snooze`).set('Authorization', `Bearer ${freshClient.body.data.tokens.accessToken}`).send({ hours: 2 });
+      expect(snzForeign.status).toBe(403);
+
+      const weekly = await request(app).get('/api/v1/reports/weekly').set('Authorization', `Bearer ${priyaToken}`);
+      expect(weekly.status).toBe(200);
+      expect(weekly.body.data.clients.total).toBe(1);
+      const perf = await request(app).get('/api/v1/reports/manager-performance').set('Authorization', `Bearer ${priyaToken}`);
+      expect(perf.status).toBe(200);
+      expect(perf.body.data).toHaveLength(1);
+
+      const mgr = await db.User.create({ name: 'Temp', email: 'temp@clientsphere.in', passwordHash: 'x', role: 'manager' });
+      const denied = await request(app).delete(`/api/v1/admin/users/${mgr.id}`).set('Authorization', `Bearer ${priyaToken}`);
+      expect(denied.status).toBe(403);
+      const del = await request(app).delete(`/api/v1/admin/users/${mgr.id}`).set('Authorization', `Bearer ${adminToken}`);
+      expect(del.status).toBe(200);
+      expect(del.body.data.isActive).toBe(false);
     });
   });
 

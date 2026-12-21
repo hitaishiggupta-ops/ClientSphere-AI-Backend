@@ -64,4 +64,14 @@ async function remove(req, res, next) {
   }
 }
 
-module.exports = { list, create, update, remove };
+async function listForClient(req, res, next) {
+  req.query = { ...req.query, clientId: req.params.id };
+  return list(req, res, next);
+}
+
+async function createForClient(req, res, next) {
+  req.body = { ...req.body, clientId: Number(req.params.id) };
+  return create(req, res, next);
+}
+
+module.exports = { list, create, update, remove, listForClient, createForClient };

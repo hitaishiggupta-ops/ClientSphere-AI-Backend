@@ -32,7 +32,7 @@ const adminCtrl = require('../controllers/admin.controller');
 
 const router = express.Router();
 
-const STAFF = ['admin', 'manager', 'account_manager'];
+const STAFF = ['admin', 'manager'];
 
 // 20 login attempts per 15 minutes
 const loginLimiter = rateLimit({
@@ -68,7 +68,9 @@ router.get('/health', async (_req, res) => {
 });
 
 // Auth
-router.post('/auth/register', validate({ body: schemas.registerSchema }), authCtrl.register);
+router.post('/auth/register', authenticate, requireRole('admin'), validate({ body: schemas.registerSchema }), authCtrl.register);
+router.post('/auth/forgot-password', loginLimiter, validate({ body: schemas.forgotPasswordSchema }), authCtrl.forgotPassword);
+router.post('/auth/reset-password', loginLimiter, validate({ body: schemas.resetPasswordSchema }), authCtrl.resetPassword);
 router.post('/auth/login', loginLimiter, validate({ body: schemas.loginSchema }), authCtrl.login);
 router.post('/auth/refresh', validate({ body: schemas.refreshSchema }), authCtrl.refresh);
 router.post('/auth/logout', authenticate, authCtrl.logout);
@@ -89,6 +91,8 @@ router.delete('/clients/:id', requireRole('admin', 'manager'), auditMiddleware('
 router.post('/clients/:id/recalculate-health', requireRole(...STAFF), clientsCtrl.recalculateHealth);
 
 // Contacts
+router.get('/clients/:id/contacts', requireRole(...STAFF), contactsCtrl.listForClient);
+router.post('/clients/:id/contacts', requireRole(...STAFF), validate({ body: schemas.createClientContactSchema }), contactsCtrl.createForClient);
 router.get('/contacts', requireRole(...STAFF), contactsCtrl.list);
 router.post('/contacts', requireRole(...STAFF), validate({ body: schemas.createContactSchema }), contactsCtrl.create);
 router.patch('/contacts/:id', requireRole(...STAFF), validate({ body: schemas.updateContactSchema }), contactsCtrl.update);
@@ -122,6 +126,7 @@ router.patch('/promises/:id', requireRole(...STAFF), validate({ body: schemas.up
 router.delete('/promises/:id', requireRole('admin', 'manager'), promisesCtrl.remove);
 
 // Scheduler & Meetings
+router.get('/scheduler/world-clock', requireRole(...STAFF), schedulerCtrl.worldClock);
 router.post('/scheduler/slots', requireRole(...STAFF), validate({ body: schemas.slotFinderSchema }), schedulerCtrl.getSlots);
 router.get('/meetings', requireRole(...STAFF), meetingsCtrl.list);
 router.post('/meetings', requireRole(...STAFF), validate({ body: schemas.createMeetingSchema }), meetingsCtrl.create);
@@ -131,6 +136,7 @@ router.delete('/meetings/:id', requireRole(...STAFF), meetingsCtrl.remove);
 // Alerts
 router.get('/alerts', requireRole(...STAFF), alertsCtrl.list);
 router.post('/alerts/:id/dismiss', requireRole(...STAFF), alertsCtrl.dismiss);
+router.post('/alerts/:id/snooze', requireRole(...STAFF), validate({ body: schemas.snoozeAlertSchema }), alertsCtrl.snooze);
 router.post('/alerts/:id/resolve', requireRole(...STAFF), alertsCtrl.resolve);
 router.post('/alerts/scan/:clientId', requireRole(...STAFF), alertsCtrl.scanClient);
 
@@ -163,6 +169,8 @@ router.post('/ai/email-draft', requireRole(...STAFF), validate({ body: schemas.a
 router.post('/ai/ask', requireRole(...STAFF), validate({ body: schemas.aiAskSchema }), aiCtrl.ask);
 
 // Reports
+router.get('/reports/weekly', requireRole(...STAFF), reportsCtrl.weekly);
+router.get('/reports/manager-performance', requireRole(...STAFF), reportsCtrl.managerPerformance);
 router.get('/reports/health-trends', requireRole(...STAFF), reportsCtrl.healthTrends);
 router.get('/reports/sla-compliance', requireRole(...STAFF), reportsCtrl.slaCompliance);
 router.get('/reports/revenue', requireRole(...STAFF), reportsCtrl.revenue);
@@ -179,6 +187,7 @@ router.get('/portal/issues/:id/comments', requireRole('client'), portalCtrl.issu
 router.get('/admin/users', requireRole('admin'), adminCtrl.listUsers);
 router.post('/admin/users', requireRole('admin'), validate({ body: schemas.createUserSchema }), adminCtrl.createUser);
 router.patch('/admin/users/:id', requireRole('admin'), validate({ body: schemas.updateUserSchema }), adminCtrl.updateUser);
+router.delete('/admin/users/:id', requireRole('admin'), adminCtrl.deleteUser);
 router.get('/admin/settings', requireRole('admin'), adminCtrl.getSettings);
 router.put('/admin/settings/:key', requireRole('admin'), validate({ body: schemas.updateSettingSchema }), auditMiddleware('settings', 'UPDATE'), adminCtrl.updateSetting);
 router.get('/admin/holidays', requireRole('admin', 'manager'), adminCtrl.listHolidays);

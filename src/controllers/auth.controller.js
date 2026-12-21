@@ -7,6 +7,11 @@ const {
   verifyRefreshToken,
 } = require('../middleware/auth');
 const apiResponse = require('../utils/apiResponse');
+const crypto = require('crypto');
+const env = require('../config/env');
+const { sendEmail } = require('../services/email.service');
+
+const RESET_TOKEN_MINUTES = 30;
 
 async function register(req, res, next) {
   try {
@@ -22,7 +27,7 @@ async function register(req, res, next) {
       name,
       email: normalized,
       passwordHash,
-      role: 'account_manager',
+      role: 'manager',
       timezone: timezone || 'Asia/Kolkata',
       phone: phone || null,
     });
@@ -147,7 +152,60 @@ async function changePassword(req, res, next) {
   }
 }
 
+async function forgotPassword(req, res, next) {
+  try {
+    const user = await User.findOne({ where: { email: req.body.email.trim().toLowerCase() } });
+    const generic = 'If this email is registered, a reset link has been sent';
+
+    // Same answer whether or not the email exists, so nobody can probe for accounts
+    if (!user || !user.isActive) return apiResponse.success(res, null, generic);
+
+    const rawToken = crypto.randomBytes(32).toString('hex');
+    await user.update({
+      resetTokenHash: hashToken(rawToken),
+      resetTokenExpiresAt: new Date(Date.now() + RESET_TOKEN_MINUTES * 60 * 1000),
+    });
+
+    const link = `${env.appUrl}/reset-password?token=${rawToken}`;
+    await sendEmail({
+      to: user.email,
+      subject: 'Reset your ClientSphere AI password',
+      text: `Use this link within ${RESET_TOKEN_MINUTES} minutes to set a new password: ${link}`,
+    });
+
+    // The raw token is returned only in automated tests, never in development or production
+    return apiResponse.success(res, env.isTest ? { resetToken: rawToken } : null, generic);
+  } catch (err) {
+    return next(err);
+  }
+}
+
+async function resetPassword(req, res, next) {
+  try {
+    const user = await User.scope('withPassword').findOne({
+      where: { resetTokenHash: hashToken(req.body.token) },
+    });
+    if (!user || !user.resetTokenExpiresAt || new Date(user.resetTokenExpiresAt) < new Date()) {
+      return apiResponse.error(res, 'Reset link is invalid or has expired', 400, 'INVALID_RESET_TOKEN');
+    }
+
+    await user.update({
+      passwordHash: await bcrypt.hash(req.body.newPassword, 10),
+      resetTokenHash: null,
+      resetTokenExpiresAt: null,
+      tokenVersion: Number(user.tokenVersion || 0) + 1,
+      refreshTokenHash: null,
+    });
+
+    return apiResponse.success(res, null, 'Password reset; please sign in with the new password');
+  } catch (err) {
+    return next(err);
+  }
+}
+
 module.exports = {
+  forgotPassword,
+  resetPassword,
   register,
   login,
   refresh,

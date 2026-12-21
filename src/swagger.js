@@ -20,7 +20,17 @@ const swaggerSpec = {
   },
   paths: {
     '/health': { get: { tags: ['Health'], summary: 'Service & DB health check', responses: { 200: { description: 'Healthy' } } } },
-    '/auth/register': { post: { tags: ['Auth'], summary: 'Register account manager', responses: { 201: { description: 'Created' } } } },
+    '/auth/register': { post: { tags: ['Auth'], summary: 'Create a user account (admin only)', security: auth, responses: { 201: { description: 'Created' } } } },
+    '/auth/forgot-password': { post: { tags: ['Auth'], summary: 'Request a password reset e-mail (same reply for any address)', responses: { 200: { description: 'Accepted' } } } },
+    '/auth/reset-password': { post: { tags: ['Auth'], summary: 'Set a new password with the e-mailed token', responses: { 200: { description: 'Password reset' } } } },
+    '/clients/{id}/contacts': {
+      get: { tags: ['Contacts'], summary: 'List contacts of one client', security: auth, responses: { 200: { description: 'Contacts' } } },
+      post: { tags: ['Contacts'], summary: 'Add a contact to one client', security: auth, responses: { 201: { description: 'Created' } } },
+    },
+    '/scheduler/world-clock': { get: { tags: ['Scheduler'], summary: 'Local time and working-hours status of every client', security: auth, responses: { 200: { description: 'World clock' } } } },
+    '/alerts/{id}/snooze': { post: { tags: ['Alerts'], summary: 'Snooze an alert for N hours (1-720)', security: auth, responses: { 200: { description: 'Snoozed' } } } },
+    '/reports/weekly': { get: { tags: ['Reports'], summary: 'Last 7 days summary for the caller\'s clients', security: auth, responses: { 200: { description: 'Weekly report' } } } },
+    '/reports/manager-performance': { get: { tags: ['Reports'], summary: 'Per-manager scorecard (admin sees all, manager sees self)', security: auth, responses: { 200: { description: 'Scorecard' } } } },
     '/auth/login': { post: { tags: ['Auth'], summary: 'Sign in (rate-limited: 20/15min)', responses: { 200: { description: 'JWT tokens' } } } },
     '/auth/refresh': { post: { tags: ['Auth'], summary: 'Refresh JWT access token', responses: { 200: { description: 'New token pair' } } } },
     '/auth/logout': { post: { tags: ['Auth'], summary: 'Revoke tokens via token_version', security: auth, responses: { 200: { description: 'Logged out' } } } },
@@ -142,7 +152,10 @@ const swaggerSpec = {
       get: { tags: ['Admin'], summary: 'List users', security: auth, responses: { 200: { description: 'Users' } } },
       post: { tags: ['Admin'], summary: 'Create user', security: auth, responses: { 201: { description: 'Created' } } },
     },
-    '/admin/users/{id}': { patch: { tags: ['Admin'], summary: 'Update user', security: auth, responses: { 200: { description: 'Updated' } } } },
+    '/admin/users/{id}': {
+      patch: { tags: ['Admin'], summary: 'Update user', security: auth, responses: { 200: { description: 'Updated' } } },
+      delete: { tags: ['Admin'], summary: 'Deactivate a user and revoke their tokens', security: auth, responses: { 200: { description: 'Deactivated' } } },
+    },
     '/admin/settings': { get: { tags: ['Admin'], summary: 'Get system settings', security: auth, responses: { 200: { description: 'Settings' } } } },
     '/admin/settings/{key}': { put: { tags: ['Admin'], summary: 'Update setting (audited)', security: auth, responses: { 200: { description: 'Updated' } } } },
     '/admin/holidays': {

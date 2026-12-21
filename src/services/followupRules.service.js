@@ -161,6 +161,13 @@ async function syncClientAlerts(clientId, now = new Date()) {
   let createdCount = 0;
   let resolvedCount = 0;
 
+  // Re-open alerts whose snooze time has passed
+  for (const alert of existingAlerts) {
+    if (alert.status === 'snoozed' && alert.snoozedUntil && new Date(alert.snoozedUntil) <= new Date(now)) {
+      await alert.update({ status: 'open', snoozedUntil: null });
+    }
+  }
+
   // Auto-resolve open alerts whose rule is no longer triggered
   for (const alert of existingAlerts) {
     if (alert.status === 'open' && alert.ruleKey && !triggeredKeys.has(alert.ruleKey)) {
@@ -171,7 +178,7 @@ async function syncClientAlerts(clientId, now = new Date()) {
 
   // Create new alerts unless duplicate open or recently dismissed (< 7 days)
   for (const rule of triggered) {
-    const hasOpen = existingAlerts.some((a) => a.ruleKey === rule.ruleKey && a.status === 'open');
+    const hasOpen = existingAlerts.some((a) => a.ruleKey === rule.ruleKey && (a.status === 'open' || a.status === 'snoozed'));
     if (hasOpen) continue;
 
     const recentlyDismissed = existingAlerts.some(

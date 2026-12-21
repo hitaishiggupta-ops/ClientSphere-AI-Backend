@@ -66,6 +66,10 @@ async function pay(req, res, next) {
 
     const oldValues = invoice.toJSON();
     const payAmt = req.body.amount !== undefined ? Number(req.body.amount) : Number(invoice.amount) - Number(invoice.amountPaid);
+    const outstanding = Number((Number(invoice.amount) - Number(invoice.amountPaid)).toFixed(2));
+    if (payAmt > outstanding + 0.005) {
+      return apiResponse.error(res, `Payment exceeds outstanding balance (${outstanding})`, 400, 'VALIDATION_ERROR');
+    }
     const newPaid = Math.min(Number(invoice.amount), Number((Number(invoice.amountPaid) + payAmt).toFixed(2)));
     const isFull = newPaid >= Number(invoice.amount);
 

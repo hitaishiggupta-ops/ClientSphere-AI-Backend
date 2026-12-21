@@ -38,7 +38,8 @@ async function sendEmail({ to, subject, text, html }) {
 
     const mode = env.email.host ? 'smtp' : 'console_fallback';
     if (mode === 'console_fallback' && !env.isTest) {
-      logger.info(`[EMAIL MOCK] To: ${to} | Subject: ${subject}`);
+      // Outside production the body is printed too, so a reset link can be copied from the console
+      logger.info(`[EMAIL MOCK] To: ${to} | Subject: ${subject}${env.isProd ? '' : ` | ${text || ''}`}`);
     }
 
     return { sent: true, mode, messageId: info.messageId };

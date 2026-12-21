@@ -20,6 +20,15 @@ const refreshSchema = z.object({
   refreshToken: z.string().min(1),
 });
 
+const forgotPasswordSchema = z.object({
+  email: z.string().trim().email(),
+});
+
+const resetPasswordSchema = z.object({
+  token: z.string().min(20),
+  newPassword: z.string().min(8).max(128),
+});
+
 const changePasswordSchema = z.object({
   currentPassword: z.string().min(1),
   newPassword: z.string().min(8).max(128),
@@ -56,6 +65,11 @@ const createContactSchema = z.object({
 });
 
 const updateContactSchema = createContactSchema.partial();
+const createClientContactSchema = createContactSchema.omit({ clientId: true });
+
+const snoozeAlertSchema = z.object({
+  hours: z.coerce.number().int().min(1).max(720).default(24),
+});
 
 // Projects & Milestones
 const createProjectSchema = z.object({
@@ -182,7 +196,7 @@ const createUserSchema = z.object({
   name: z.string().trim().min(2).max(150),
   email: z.string().trim().email(),
   password: z.string().min(8).max(128),
-  role: z.enum(['admin', 'manager', 'account_manager', 'client']),
+  role: z.enum(['admin', 'manager', 'client']),
   clientId: z.coerce.number().int().positive().optional().nullable(),
   timezone: z.string().max(64).optional(),
   phone: z.string().max(40).optional().nullable(),
@@ -210,7 +224,11 @@ module.exports = {
   registerSchema,
   loginSchema,
   refreshSchema,
+  forgotPasswordSchema,
+  resetPasswordSchema,
   changePasswordSchema,
+  snoozeAlertSchema,
+  createClientContactSchema,
   createClientSchema,
   updateClientSchema,
   createContactSchema,

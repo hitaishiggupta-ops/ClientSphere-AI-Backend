@@ -28,7 +28,7 @@ ClientSphere-AI-Backend/
 │   ├── migrations/       # Sequelize schema migrations
 │   ├── models/           # 18 Sequelize models + associations with cascade deletes
 │   ├── routes/           # schemas.js (Zod) + index.js (/api/v1)
-│   ├── seeders/          # seed.js (27 clients across 9 countries + 3 demo users)
+│   ├── seeders/          # seed.js (27 clients across 9 countries + 4 demo users (admin, 2 managers, 1 client))
 │   ├── services/         # healthScore, attention, slotFinder, followupRules, escalation, reminder, notification, email, settings, ai/
 │   ├── sockets/          # JWT-authenticated Socket.IO server
 │   ├── utils/            # timezone.js, apiResponse.js, logger.js
@@ -59,7 +59,7 @@ cd ClientSphere-AI-Backend
 npm install
 cp .env.example .env       # PowerShell: Copy-Item .env.example .env
 npm run migrate            # Run Sequelize migrations (creates all 18 tables)
-npm run seed               # Seed 27 clients across 9 countries + 3 demo users
+npm run seed               # Seed 27 clients across 9 countries + 4 demo users (admin, 2 managers, 1 client)
 npm run dev                # Start server on http://localhost:5000
 ```
 
@@ -102,7 +102,8 @@ Password for all demo accounts: **`Password@123`**
 | Role | Email | Scope |
 |---|---|---|
 | `admin` | `admin@clientsphere.in` | Full system access, settings, holidays, audit logs, cron jobs |
-| `account_manager` | `priya@clientsphere.in` | Scoped to owned clients (`owner_id`) |
+| `manager` | `priya@clientsphere.in` | Scoped to owned clients (`owner_id`) |
+| `manager` | `arjun@clientsphere.in` | Second manager, to show that managers cannot see each other's clients |
 | `client` | `client@hudson.com` | Client Portal only (Hudson Technologies Inc., hides `is_internal` comments & non-public docs) |
 
 ---

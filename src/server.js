@@ -8,6 +8,10 @@ const { startJobs, stopJobs } = require('./jobs');
 
 async function startServer() {
   try {
+    if (env.isProd && (!process.env.JWT_SECRET || !process.env.JWT_REFRESH_SECRET)) {
+      throw new Error('JWT_SECRET and JWT_REFRESH_SECRET must be set in production');
+    }
+
     await sequelize.authenticate();
     logger.info(`Database connected (${env.db.dialect})`);
 

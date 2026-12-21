@@ -1,7 +1,7 @@
 /**
  * Data scoping middleware & helpers:
  * - admin: all clients
- * - manager / account_manager: only clients where owner_id (manager_id) === user.id
+ * - manager: only clients where owner_id (manager_id) === user.id
  * - client: only their own client_id
  */
 function getClientScopeWhere(user, clientKey = 'id') {
@@ -10,7 +10,7 @@ function getClientScopeWhere(user, clientKey = 'id') {
   if (user.role === 'client') {
     return { [clientKey]: user.clientId || -1 };
   }
-  // manager / account_manager
+  // manager
   return clientKey === 'id' ? { ownerId: user.id } : {};
 }
 
@@ -20,7 +20,7 @@ function canAccessClient(user, client) {
   if (user.role === 'client') {
     return Number(user.clientId) === Number(client.id ?? client);
   }
-  // manager / account_manager
+  // manager
   const ownerId = client.ownerId ?? client.managerId ?? client.owner_id ?? client.manager_id;
   return Number(ownerId) === Number(user.id);
 }
